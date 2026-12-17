@@ -29,4 +29,5 @@ if __name__ == "__main__":
     try:
         signal.pause()
     except KeyboardInterrupt:
-        db.cleanup()
+        # db.cleanup() leaves Postgres up if an earlier run was killed, so stop it directly.
+        pgserver.pg_ctl(["-m", "fast", "stop"], pgdata=DATA_DIR)
