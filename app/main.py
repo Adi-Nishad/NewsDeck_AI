@@ -6,6 +6,7 @@ from fastapi import FastAPI, Response
 from sqlalchemy import text
 
 from app import __version__
+from app.api import ingest
 from app.db.session import session_scope
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -16,6 +17,7 @@ app = FastAPI(
     version=__version__,
     description="Turns news coverage into cited PowerPoint decks. No claim without a source.",
 )
+app.include_router(ingest.router)
 
 
 @app.get("/health", tags=["system"])
