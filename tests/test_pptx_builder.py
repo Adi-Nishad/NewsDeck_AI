@@ -11,7 +11,7 @@ from app.agents.state import (
     SectionPlan,
     Verdict,
 )
-from app.output.layout import FAILED_TEXT, build_layout
+from app.output.layout import FAILED_TEXT, build_layout, key_figure
 from app.output.pptx_builder import build_pptx
 from app.output.report_builder import render_report
 from tests.factories import FROM, TO, make_chunk
@@ -70,25 +70,25 @@ def slides(tmp_path):
 
 def test_slide_order_and_titles(slides):
     titles = [s.shapes.title.text_frame.text for s in slides]
-    expected = ["A deck about testing", "Agenda", "Alpha", "Beta", "Gamma", "Needs Review"]
-    assert titles == [*expected, "Sources"]
+    expected = ["A deck about testing", "Agenda", "Evidence at a glance", "Alpha", "Beta", "Gamma"]
+    assert titles == [*expected, "Needs Review", "Sources"]
 
 
 def test_every_claim_carries_its_citation(slides):
-    body = slides[2].placeholders[1].text_frame
+    body = slides[3].placeholders[1].text_frame
     assert [p.text for p in body.paragraphs] == ["First claim. [1]", "Second claim. [1] [2]"]
     assert body.paragraphs[0].runs[-1].hyperlink.address == "https://news.test/one"
 
 
 def test_partial_support_is_marked_in_the_notes(slides):
-    notes = slides[2].notes_slide.notes_text_frame.text
+    notes = slides[3].notes_slide.notes_text_frame.text
     assert "PARTIALLY SUPPORTED [1] [2] Second claim." in notes
 
 
 def test_failed_section_and_flagged_claim(slides):
-    assert FAILED_TEXT in slide_text(slides[4])
-    assert "Bad claim." in slide_text(slides[5])
-    assert all("Bad claim." not in slide_text(s) for s in slides[:5])
+    assert FAILED_TEXT in slide_text(slides[5])
+    assert "Bad claim." in slide_text(slides[6])
+    assert all("Bad claim." not in slide_text(s) for s in slides[:6])
 
 
 def test_sources_list_exactly_the_cited_articles(slides):
@@ -104,12 +104,34 @@ def test_no_review_slide_when_nothing_is_flagged():
 
 
 def test_long_sections_spill_onto_a_second_slide():
-    bullets = [bullet("word " * 45, 1) for _ in range(5)]
+    bullets = [bullet("word " * 35, 1) for _ in range(5)]
     section = CheckedSection(index=0, title="Long", bullets=bullets)
     layout = build_layout(make_state(checked_sections=[section], needs_review=[]))
     pages = [s for s in layout.slides if s.kind == "section"]
     assert [p.title for p in pages] == ["Long", "Long (continued)"]
     assert sum(len(p.bullets) for p in pages) == 5
+
+
+@pytest.mark.parametrize(
+    ("text", "figure"),
+    [
+        ("Prices rose by 3.6% in a year.", "3.6%"),
+        ("A $1.5 billion deal was signed.", "$1.5 billion"),
+        ("It raised £3bn.", "£3bn"),
+        ("The bill came to $500.", "$500"),
+        ("The vote is on 17 December 2026.", None),
+    ],
+)
+def test_key_figure(text, figure):
+    assert key_figure(text) == figure
+
+
+def test_overview_counts_and_chart(slides):
+    text = slide_text(slides[2])
+    assert "claims checked against their sources" in text
+    chart = next(s.chart for s in slides[2].shapes if s.has_chart)
+    assert list(chart.plots[0].categories) == ["Test Wire"]
+    assert list(chart.plots[0].series[0].values) == [3]
 
 
 def test_report_matches_the_deck():

@@ -113,7 +113,9 @@ async def test_flagged_claims_reach_the_trace_but_not_the_section(client):
 
     trace = (await client.get(f"/decks/{job.id}/trace")).json()
     rejected = [b for b in trace if not b["verified"]]
-    assert {b["slide"] for b in rejected} == {5}  # title, agenda, two sections, Needs Review
+    assert {b["slide"] for b in rejected} == {
+        6
+    }  # title, agenda, overview, two sections, Needs Review
     assert {len(b["citations"]) for b in rejected} == {0, 1}
 
 

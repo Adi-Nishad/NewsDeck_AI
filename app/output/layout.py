@@ -2,14 +2,16 @@
 so a citation number means the same source in every output."""
 
 import math
+import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 from app.agents.state import CheckedSection, ChunkRef, DeckState, Verdict
 
 SOURCES_PER_SLIDE = 8
-CHARS_PER_LINE = 88
-LINES_PER_SLIDE = 12
+CHARS_PER_LINE = 60  # the text column beside the evidence panel
+LINES_PER_SLIDE = 15
 FAILED_TEXT = "Section could not be generated."
 EMPTY_TEXT = "No claim in this section could be verified against the sources."
 
@@ -42,11 +44,22 @@ class Section:
 
 @dataclass
 class Slide:
-    kind: str  # title | agenda | section | review | sources
+    kind: str  # title | agenda | overview | section | review | sources
     title: str
     bullets: list[Bullet] = field(default_factory=list)
     sources: list[Source] = field(default_factory=list)
     notes: str = ""
+    number: int = 0  # section number, for section slides
+
+
+@dataclass
+class Overview:
+    """Counts for the summary slide. All are computed from the checked claims."""
+
+    verified: int
+    removed: int
+    articles: int
+    claims_by_publisher: list[tuple[str, int]]
 
 
 @dataclass
@@ -60,6 +73,26 @@ class Deck:
     review: list[Bullet]
     sources: list[Source]
     slides: list[Slide]
+    overview: Overview
+
+
+_FIGURE = re.compile(
+    r"[£$€]\s?\d[\d,.]*\d?(?:\s?(?:bn|billion|million|trillion|[mk])\b)?"
+    r"|\d[\d,.]*\s?(?:%|per ?cent\b|(?:million|billion|trillion)\b)",
+    re.I,
+)
+
+
+def key_figure(text: str) -> str | None:
+    """The first amount or percentage in a claim, exactly as the claim words it."""
+    match = _FIGURE.search(text)
+    return match.group(0).strip(" .,") if match else None
+
+
+def summarize(sections: list[Section], review: list[Bullet], sources: list[Source]) -> Overview:
+    claims = [b for s in sections for b in s.bullets if b.verdict is not None]
+    publishers = Counter(p for b in claims for p in {s.publisher for s in b.sources})
+    return Overview(len(claims), len(review), len(sources), publishers.most_common(6))
 
 
 def _paginate(bullets: list[Bullet]) -> list[list[Bullet]]:
@@ -124,9 +157,10 @@ def build_layout(state: DeckState, generated_on: date | None = None) -> Deck:
     slides = [
         Slide("title", title),
         Slide("agenda", "Agenda", [Bullet(s.title) for s in state["checked_sections"]]),
+        Slide("overview", "Evidence at a glance"),
     ]
     sections = []
-    for checked in state["checked_sections"]:
+    for number, checked in enumerate(state["checked_sections"], start=1):
         bullets = [
             Bullet(b.text, cite(b.chunk_ids), b.chunk_ids, b.verdict) for b in checked.bullets
         ]
@@ -145,6 +179,7 @@ def build_layout(state: DeckState, generated_on: date | None = None) -> Deck:
                     _titled(checked.title, page),
                     content,
                     notes=_notes(checked, content),
+                    number=number,
                 )
             )
 
@@ -189,4 +224,5 @@ def build_layout(state: DeckState, generated_on: date | None = None) -> Deck:
         review=review,
         sources=sources,
         slides=slides,
+        overview=summarize(sections, review, sources),
     )
