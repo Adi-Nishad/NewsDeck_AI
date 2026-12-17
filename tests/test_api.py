@@ -106,7 +106,10 @@ async def test_flagged_claims_reach_the_trace_but_not_the_section(client):
     job = await jobs.create_job(topic="battery", date_from=FROM, date_to=TO, num_sections=2)
     await jobs.run_job(job, Deps(chat=chat, assemble=jobs.assemble_deck))
     status = (await client.get(f"/decks/{job.id}")).json()
-    assert (status["status"], status["flagged_claims"]) == ("done", 4)
+    assert (status["status"], status["flagged_claims"]) == (
+        "done",
+        2,
+    )  # the second section repeats them
 
     trace = (await client.get(f"/decks/{job.id}/trace")).json()
     rejected = [b for b in trace if not b["verified"]]

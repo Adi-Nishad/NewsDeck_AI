@@ -13,6 +13,7 @@ from app.textutils import shorten, split_sentences, tokenize
 
 _PASSAGE = re.compile(r'<passage id="(\d+)"[^>]*>\n(.*?)\n</passage>', re.S)
 _ARTICLE = re.compile(r"<article>\n(.*?)\n", re.S)
+_FIRST_PERSON = re.compile(r"\b(I|we|our|my|us|That said)\b")  # reads oddly out of context
 BULLETS_PER_SECTION = 4
 
 
@@ -21,10 +22,20 @@ def _field(prompt: str, name: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _distinct(titles: list[str]) -> list[str]:
+    """Headlines in order, leaving out any that mostly repeats one already chosen."""
+    chosen: list[str] = []
+    for title in titles:
+        words = set(tokenize(title))
+        if words and all(len(words & set(tokenize(t))) / len(words) < 0.4 for t in chosen):
+            chosen.append(title)
+    return chosen
+
+
 def _plan(prompt: str) -> dict:
     topic = _field(prompt, "Topic")
     count = int(_field(prompt, "Number of sections") or 3)
-    titles = list(dict.fromkeys(_ARTICLE.findall(prompt)))
+    titles = _distinct(_ARTICLE.findall(prompt))
     sections = []
     for i in range(count):
         title = titles[i] if i < len(titles) else f"{topic}: further coverage ({i + 1})"
@@ -35,16 +46,21 @@ def _plan(prompt: str) -> dict:
                 "search_query": title,
             }
         )
-    return {"title": shorten(f"{topic}: news briefing", 90), "sections": sections}
+    return {
+        "title": shorten(f"{topic[:1].upper()}{topic[1:]}: news briefing", 90),
+        "sections": sections,
+    }
 
 
 def _write(prompt: str) -> dict:
     query = set(tokenize(_field(prompt, "Section") + " " + _field(prompt, "Question")))
     candidates: dict[str, tuple[float, int]] = {}
     for rank, (chunk_id, text) in enumerate(_PASSAGE.findall(prompt)):
-        for sentence in split_sentences(text.replace("\n", " ")):
-            complete = sentence[0].isupper() and sentence[-1] in ".!?"
-            if not complete or not 60 <= len(sentence) <= 240:
+        # Line by line, so a headline never runs into the first sentence of the story.
+        for sentence in (s for line in text.splitlines() for s in split_sentences(line)):
+            quotes = sum(sentence.count(mark) for mark in '"“”')
+            complete = sentence[0].isupper() and sentence[-1] == "." and quotes % 2 == 0
+            if not complete or not 60 <= len(sentence) <= 240 or _FIRST_PERSON.search(sentence):
                 continue
             overlap = len(query & set(tokenize(sentence)))
             if overlap:

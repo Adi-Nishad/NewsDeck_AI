@@ -144,11 +144,29 @@ async def check_section(
     return section, flagged
 
 
+def drop_repeats(drafts: list[SectionDraft]) -> list[SectionDraft]:
+    """Parallel writers cannot see each other's work; keep only the first use of a claim."""
+    seen: set[str] = set()
+    result = []
+    for draft in drafts:
+        bullets = []
+        for bullet in draft.bullets:
+            key = " ".join(bullet.text.lower().split())
+            if key not in seen:
+                seen.add(key)
+                bullets.append(bullet)
+        update: dict = {"bullets": bullets}
+        if draft.bullets and not bullets:
+            update["gap"] = "The available evidence is already covered in an earlier section."
+        result.append(draft.model_copy(update=update))
+    return result
+
+
 async def check_citations(
     state: DeckState, deps: Deps
 ) -> tuple[list[CheckedSection], list[FlaggedClaim]]:
     retrieved = {chunk.chunk_id: chunk for chunk in state["retrieved"]}
-    drafts = sorted(state["sections"], key=lambda draft: draft.index)
+    drafts = drop_repeats(sorted(state["sections"], key=lambda draft: draft.index))
     results = await asyncio.gather(
         *(check_section(draft, retrieved, state["job_id"], deps) for draft in drafts)
     )

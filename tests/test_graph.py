@@ -66,6 +66,7 @@ async def test_every_bullet_in_the_result_is_cited():
     assert [s.index for s in state["checked_sections"]] == [0, 1, 2]
     bullets = [b for s in state["checked_sections"] for b in s.bullets]
     assert bullets
+    assert len({b.text for b in bullets}) == len(bullets)  # no claim appears twice
     assert all(set(b.chunk_ids) <= {1, 2, 3} and b.chunk_ids for b in bullets)
     assert state["needs_review"] == [] and state["errors"] == []
     assert len(assembled) == 1
@@ -77,15 +78,34 @@ async def test_fabricated_citation_is_removed_and_flagged():
     async def chat(messages, *, agent, **kwargs):
         reply = await honest(messages, agent=agent, **kwargs)
         if agent == "writer":
-            fabricated = BulletDraft(text="The rules were repealed.", chunk_ids=[4040])
+            section = messages[0]["content"].split("Section: ")[1].split("\n")[0]
+            fabricated = BulletDraft(text=f"Repealed: {section}.", chunk_ids=[4040])
             return SectionContent(bullets=[reply.bullets[0], fabricated], speaker_notes="")
         return reply
 
     state = await run(Deps(chat=chat, search=search), sections=2)
     shown = [b.text for s in state["checked_sections"] for b in s.bullets]
-    assert shown and "The rules were repealed." not in shown
-    assert [f.text for f in state["needs_review"]] == ["The rules were repealed."] * 2
+    assert shown and not any(text.startswith("Repealed") for text in shown)
+    assert len(state["needs_review"]) == 2
+    assert all(f.text.startswith("Repealed") for f in state["needs_review"])
     assert "4040" in state["needs_review"][0].reason
+
+
+async def test_extra_bullets_are_trimmed():
+    honest = fake_chat()
+
+    async def chat(messages, *, agent, **kwargs):
+        reply = await honest(messages, agent=agent, **kwargs)
+        if agent == "writer":
+            reply.bullets = [
+                BulletDraft(text=f"Rules, version {'abcdefgh'[i]}.", chunk_ids=[1])
+                for i in range(8)
+            ]
+        return reply
+
+    state = await run(Deps(chat=chat, search=search), sections=1)
+    assert not state["sections"][0].failed
+    assert len(state["sections"][0].bullets) == 5
 
 
 async def test_one_failing_writer_does_not_sink_the_deck():

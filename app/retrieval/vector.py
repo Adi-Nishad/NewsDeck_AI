@@ -19,7 +19,7 @@ def chunk_query(date_from: date, date_to: date) -> Select:
             Article.id.label("article_id"),
             Article.title,
             Source.name.label("source"),
-            Article.url,
+            Article.canonical_url.label("url"),  # readers do not need tracking parameters
             Article.published_at,
             Chunk.chunk_index,
             Chunk.text,

@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from app.agents.state import CheckedSection, ChunkRef, DeckState, Verdict
 
 SOURCES_PER_SLIDE = 8
-CHARS_PER_LINE = 98
+CHARS_PER_LINE = 88
 LINES_PER_SLIDE = 12
 FAILED_TEXT = "Section could not be generated."
 EMPTY_TEXT = "No claim in this section could be verified against the sources."

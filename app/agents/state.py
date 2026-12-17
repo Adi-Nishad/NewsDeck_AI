@@ -47,7 +47,7 @@ class BulletDraft(BaseModel):
 class SectionContent(BaseModel):
     """What the writer model returns."""
 
-    bullets: list[BulletDraft] = Field(max_length=5)
+    bullets: list[BulletDraft] = Field(description="3 to 5 bullets, fewer if evidence is thin")
     speaker_notes: str = Field(description="Two to four sentences of context for the presenter")
     gap: str | None = Field(None, description="What the evidence does not cover, if it is thin")
 

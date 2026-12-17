@@ -8,6 +8,7 @@ from app.agents.prompts import UNTRUSTED, format_passages
 from app.agents.state import ChunkRef, SectionContent, SectionDraft, SectionPlan
 
 PASSAGES_PER_SECTION = 10
+MAX_BULLETS = 5
 
 SYSTEM = f"""You write one section of a news briefing deck, using only the passages provided.
 
@@ -59,4 +60,12 @@ async def write_section(task: WriterTask, deps: Deps) -> tuple[SectionDraft, lis
         system=SYSTEM,
         response_model=SectionContent,
     )
-    return SectionDraft(index=task["index"], title=plan.title, **content.model_dump()), evidence
+    # Trim rather than reject: one bullet too many is no reason to lose the section.
+    draft = SectionDraft(
+        index=task["index"],
+        title=plan.title,
+        bullets=content.bullets[:MAX_BULLETS],
+        speaker_notes=content.speaker_notes,
+        gap=content.gap,
+    )
+    return draft, evidence

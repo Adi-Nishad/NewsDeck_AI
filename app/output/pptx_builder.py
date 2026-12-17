@@ -11,7 +11,7 @@ from pptx.util import Emu, Inches, Pt
 from app.output.layout import Deck, Slide
 
 BRAND = {
-    "font": "Calibri",
+    "font": "Arial",
     "ink": RGBColor(0x1B, 0x26, 0x3B),
     "muted": RGBColor(0x5C, 0x67, 0x7D),
     "accent": RGBColor(0x0F, 0x76, 0x6E),
@@ -103,7 +103,7 @@ class DeckWriter:
 
         title = page.shapes.title.text_frame
         title.word_wrap = True
-        title.vertical_anchor = MSO_ANCHOR.MIDDLE
+        title.vertical_anchor = MSO_ANCHOR.BOTTOM
         title.paragraphs[0].alignment = PP_ALIGN.LEFT
         _run(title.paragraphs[0], slide.title, 28, BRAND["ink"], bold=True)
 
