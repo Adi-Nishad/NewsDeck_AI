@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "newsdeck-ai"
+version = "1.0.0"
+description = "Agentic AI that turns news coverage into cited PowerPoint decks: no claim without a source."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+    "pgvector>=0.3",
+    "boto3>=1.35",
+    "langgraph>=0.4",
+    "tenacity>=8.3",
+    "feedparser>=6.0.11",
+    "httpx>=0.27",
+    "trafilatura>=1.12",
+    "rank-bm25>=0.2.2",
+    "python-pptx>=1.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+local-embeddings = ["sentence-transformers>=3.0"]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.5",
+    # Embedded Postgres + pgvector, so tests and local runs do not need Docker.
+    "pgserver>=0.1.4; python_version < '3.13'",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["B008"]
