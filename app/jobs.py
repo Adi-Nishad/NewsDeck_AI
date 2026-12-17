@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 
@@ -41,12 +42,19 @@ def citation_rows(job_id: uuid.UUID, deck: Deck) -> list[DeckCitation]:
     ]
 
 
+def file_stem(topic: str, job_id: uuid.UUID) -> str:
+    """A readable file name. The short ID keeps a second run from overwriting the first."""
+    slug = re.sub(r"[^a-z0-9]+", "_", topic.lower())[:60].strip("_") or "deck"
+    return f"{slug}_{job_id.hex[:6]}"
+
+
 async def assemble_deck(state: DeckState) -> None:
     """The graph's last node: write both files, then the citations and file paths."""
     job_id = uuid.UUID(state["job_id"])
     deck = build_layout(state)
-    folder = get_settings().output_dir / str(job_id)
-    pptx_path, report_path = folder / "deck.pptx", folder / "report.md"
+    folder = get_settings().output_dir
+    stem = file_stem(state["topic"], job_id)
+    pptx_path, report_path = folder / f"{stem}.pptx", folder / f"{stem}.md"
 
     def write_files() -> None:
         folder.mkdir(parents=True, exist_ok=True)

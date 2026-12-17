@@ -8,7 +8,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .devdb/
-/output/
+/output/*
+!/output/.gitkeep
 build/
 dist/
 .DS_Store

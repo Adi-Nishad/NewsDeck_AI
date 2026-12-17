@@ -2,6 +2,8 @@
 
     python scripts/demo.py "battery recycling" --days 7 --sections 4
 
+The deck and its Markdown report are saved in the project's output/ folder.
+
 --plant-false-claims makes the first writer also submit two invented bullets, to show the
 citation checker catching them. The resulting deck has a Needs Review slide.
 """
@@ -62,7 +64,8 @@ async def main(args: argparse.Namespace) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(done.pptx_path, args.out.with_suffix(".pptx"))
         shutil.copy(done.report_path, args.out.with_suffix(".md"))
-    print(args.out.with_suffix(".pptx") if args.out else done.pptx_path)
+    saved = args.out.with_suffix(".pptx") if args.out else Path(done.pptx_path)
+    print(f"\nDeck saved to:   {saved}\nReport saved to: {saved.with_suffix('.md')}")
     return 0
 
 
@@ -71,6 +74,6 @@ if __name__ == "__main__":
     parser.add_argument("topic")
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--sections", type=int, default=4, choices=range(2, 9))
-    parser.add_argument("--out", type=Path, help="Copy the results to OUT.pptx and OUT.md")
+    parser.add_argument("--out", type=Path, help="Also copy the results to OUT.pptx and OUT.md")
     parser.add_argument("--plant-false-claims", action="store_true")
     raise SystemExit(asyncio.run(main(parser.parse_args())))

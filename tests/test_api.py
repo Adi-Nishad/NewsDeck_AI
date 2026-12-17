@@ -71,6 +71,9 @@ async def test_deck_from_request_to_download(client):
     status = await finish(client, job_id)
     assert (status["status"], status["flagged_claims"], status["error"]) == ("done", 0, None)
 
+    saved = sorted(path.suffix for path in get_settings().output_dir.glob("battery_*"))
+    assert saved == [".md", ".pptx"]
+
     download = await client.get(f"/decks/{job_id}/download")
     slides = Presentation(io.BytesIO(download.content)).slides
     assert slides[-1].shapes.title.text_frame.text == "Sources"

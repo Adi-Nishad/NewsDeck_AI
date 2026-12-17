@@ -83,6 +83,13 @@ curl localhost:8000/decks/$JOB_ID/trace
 
 Set `LLM_PROVIDER=bedrock`, `AWS_PROFILE`, `BEDROCK_PRIMARY_MODEL_ID` and `BEDROCK_BACKUP_MODEL_ID` in `.env`. Both models, and Titan embeddings, must be enabled in your account under Bedrock > Model access. Start from an empty database when you change embedding provider, because vectors from different models cannot be compared.
 
+Every deck is saved in the project's `output/` folder, named after its topic. You can also skip the API, and generate one straight from the command line:
+
+```bash
+python scripts/demo.py "UK inflation and interest rates"
+open output/                     # macOS; the .pptx and .md files are here
+```
+
 ## API
 
 | Method | Path | Purpose |
